@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WLAN-Tracking · Live-Demo</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        WLAN-Fingerprinting · Live-Demo
+      </div>
+      <div class="conn" id="conn">
+        <span class="conn-dot" id="conn-dot"></span>
+        <span id="conn-text">verbinde…</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- Left rail: training grid + controls -->
+      <aside class="rail">
+        <section class="panel">
+          <h2>Raster</h2>
+          <div class="row gap">
+            <label>Reihen <input id="rows" type="number" min="1" max="20" value="4" /></label>
+            <label>Plätze <input id="cols" type="number" min="1" max="20" value="5" /></label>
+            <button id="apply-shape" class="ghost">Übernehmen</button>
+          </div>
+          <p class="hint">
+            Klicke eine Zelle an, um dort zu trainieren. Erneut klicken stoppt.
+            Tastenkürzel: <kbd>1</kbd>–<kbd>9</kbd> für Zellen 1–9, <kbd>Esc</kbd> stoppt.
+          </p>
+          <div id="cell-grid" class="cell-grid"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Status</h2>
+          <ul class="kv">
+            <li><span>Aktive Trainingszelle</span><b id="stat-active">—</b></li>
+            <li><span>Scans im Live-Puffer</span><b id="stat-live">0</b></li>
+            <li><span>BSSIDs gesehen</span><b id="stat-bssids-total">0</b></li>
+            <li><span>BSSIDs stabil</span><b id="stat-bssids-stable">0</b></li>
+            <li><span>Best Match (Inferenz)</span><b id="stat-best">—</b></li>
+          </ul>
+          <div class="row gap">
+            <button id="btn-reset" class="danger">Alles löschen</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Main canvas -->
+      <section class="canvas">
+        <div class="grid-two">
+          <div class="panel tall">
+            <h2>Live-Lokalisierung <small>· Wahrscheinlichkeit pro Zelle</small></h2>
+            <div id="plot-inference" class="plot"></div>
+          </div>
+          <div class="panel tall">
+            <h2>Eindeutigkeit <small>· wie gut ist jede Zelle unterscheidbar?</small></h2>
+            <div id="plot-distinct" class="plot"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>RSSI-Heatmaps pro Access Point <small>· stärkste APs zuerst</small></h2>
+          <div id="ap-grid" class="ap-grid"></div>
+          <p class="hint" id="ap-empty">Noch keine stabilen APs erkannt.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottombar">
+      <span>T-05 WLAN Tracking · Jan Müller · DHBW Mannheim</span>
+      <span class="muted">Alle Daten nur im RAM. Reset → vollständig gelöscht.</span>
+    </footer>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
