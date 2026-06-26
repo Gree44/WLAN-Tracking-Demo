@@ -96,7 +96,7 @@ static void IRAM_ATTR sniffer_cb(void *buf, wifi_promiscuous_pkt_type_t type) {
 // --------------------------------------------------------------------- setup
 
 void setup() {
-  Serial.begin(921600);
+  Serial.begin(115200);
   delay(800);
   Serial.println("# esp32 probe sniffer ready");
 

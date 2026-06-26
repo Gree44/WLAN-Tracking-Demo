@@ -68,7 +68,7 @@ def post(url: str, payload: dict) -> int:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--port", help="serial port (autodetected if omitted)")
-    p.add_argument("--baud", type=int, default=921600)
+    p.add_argument("--baud", type=int, default=115200)
     p.add_argument("--server", default="http://localhost:8000")
     p.add_argument("--batch-interval", type=float, default=0.5,
                    help="seconds between POST batches")
