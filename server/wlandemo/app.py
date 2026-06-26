@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .sniffer_state import SnifferState
 from .state import MISSING_RSSI, RadioMap, Scan
 
 log = logging.getLogger("wlandemo")
@@ -47,6 +48,27 @@ class ReshapeIn(BaseModel):
 
 class ActiveCellIn(BaseModel):
     cell_id: str | None
+
+
+class ProbeIn(BaseModel):
+    mac: str
+    rssi: float
+    ts: float | None = None
+    ssid: str | None = None
+
+
+class ProbeBatchIn(BaseModel):
+    frames: list[ProbeIn]
+
+
+class CalibrateIn(BaseModel):
+    mac: str
+    rssi_at_1m: float | None = None
+
+
+class PinIn(BaseModel):
+    mac: str
+    pinned: bool = True
 
 
 # ----------------------------------------------------------------- broadcaster
@@ -157,10 +179,19 @@ async def lifespan(app: FastAPI):
     app.state.hub = Hub()
     app.state.snapshot_q = asyncio.Queue(maxsize=1)
     app.state.snap_task = asyncio.create_task(_snapshot_loop(app))
+
+    # Sniffer demo — runs alongside the fingerprinting one. Independent state,
+    # independent broadcast, independent WS endpoint.
+    app.state.sniffer = SnifferState()
+    app.state.sniffer_hub = Hub()
+    app.state.sniffer_q = asyncio.Queue(maxsize=1)
+    app.state.sniffer_task = asyncio.create_task(_sniffer_snapshot_loop(app))
+
     try:
         yield
     finally:
         app.state.snap_task.cancel()
+        app.state.sniffer_task.cancel()
 
 
 async def _snapshot_loop(app: FastAPI) -> None:
@@ -185,6 +216,35 @@ async def _snapshot_loop(app: FastAPI) -> None:
 
 def _bump(app: FastAPI) -> None:
     q: asyncio.Queue = app.state.snapshot_q
+    if q.full():
+        return
+    try:
+        q.put_nowait(None)
+    except asyncio.QueueFull:
+        pass
+
+
+async def _sniffer_snapshot_loop(app: FastAPI) -> None:
+    """Same coalescing pattern as _snapshot_loop, but for the sniffer state."""
+    sniffer: SnifferState = app.state.sniffer
+    hub: Hub = app.state.sniffer_hub
+    q: asyncio.Queue = app.state.sniffer_q
+    last_push = 0.0
+    while True:
+        try:
+            await asyncio.wait_for(q.get(), timeout=1.0)
+        except asyncio.TimeoutError:
+            pass  # heartbeat → also prunes stale devices
+        wait = 0.2 - (time.time() - last_push)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        sniffer.prune_stale()
+        await hub.broadcast(sniffer.snapshot())
+        last_push = time.time()
+
+
+def _bump_sniffer(app: FastAPI) -> None:
+    q: asyncio.Queue = app.state.sniffer_q
     if q.full():
         return
     try:
@@ -251,6 +311,75 @@ async def snapshot():
     return build_snapshot(app.state.rmap)
 
 
+# ------------------------------------------------------ sniffer-demo routes
+#
+# Independent of the fingerprinting routes above. Same broadcast pattern.
+
+
+@app.post("/api/probe")
+async def post_probe(body: ProbeIn):
+    sniffer: SnifferState = app.state.sniffer
+    sniffer.ingest_probe(
+        mac=body.mac, rssi=body.rssi, ts=body.ts, ssid=body.ssid
+    )
+    _bump_sniffer(app)
+    return {"ok": True}
+
+
+@app.post("/api/probe/batch")
+async def post_probe_batch(body: ProbeBatchIn):
+    sniffer: SnifferState = app.state.sniffer
+    n = sniffer.ingest_batch([f.model_dump() for f in body.frames])
+    _bump_sniffer(app)
+    return {"ok": True, "n": n}
+
+
+@app.post("/api/sniffer/calibrate")
+async def sniffer_calibrate(body: CalibrateIn):
+    sniffer: SnifferState = app.state.sniffer
+    if not sniffer.calibrate(body.mac, body.rssi_at_1m):
+        raise HTTPException(404, f"unknown mac {body.mac}")
+    _bump_sniffer(app)
+    return {"ok": True}
+
+
+@app.post("/api/sniffer/pin")
+async def sniffer_pin(body: PinIn):
+    sniffer: SnifferState = app.state.sniffer
+    if not sniffer.pin(body.mac, body.pinned):
+        raise HTTPException(404, f"unknown mac {body.mac}")
+    _bump_sniffer(app)
+    return {"ok": True}
+
+
+@app.post("/api/sniffer/reset")
+async def sniffer_reset():
+    sniffer: SnifferState = app.state.sniffer
+    sniffer.reset()
+    _bump_sniffer(app)
+    return {"ok": True}
+
+
+@app.get("/api/sniffer/snapshot")
+async def sniffer_snapshot():
+    return app.state.sniffer.snapshot()
+
+
+@app.websocket("/ws/sniffer")
+async def ws_sniffer(ws: WebSocket):
+    hub: Hub = app.state.sniffer_hub
+    sniffer: SnifferState = app.state.sniffer
+    await hub.join(ws)
+    try:
+        await ws.send_text(json.dumps(sniffer.snapshot()))
+        while True:
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await hub.leave(ws)
+
+
 @app.websocket("/ws")
 async def ws(ws: WebSocket):
     hub: Hub = app.state.hub
@@ -279,6 +408,10 @@ if FRONTEND_DIR.exists():
     @app.get("/")
     async def index():
         return FileResponse(FRONTEND_DIR / "index.html")
+
+    @app.get("/sniffer")
+    async def sniffer_page():
+        return FileResponse(FRONTEND_DIR / "sniffer.html")
 
 
 # ----------------------------------------------------------------------- entry

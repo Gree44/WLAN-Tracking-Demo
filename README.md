@@ -2,11 +2,14 @@
 
 Live-Demo zur Seminararbeit **T-05 WLAN Tracking** (Jan Müller, DHBW Mannheim).
 
-Zeigt in <5 Minuten, wie aus rein passiv beobachteten WLAN-Signalen
-eine **Indoor-Lokalisierungs-Karte** entsteht — ohne Vorwissen über
-AP-Standorte, ohne Grundriss-Daten, ohne Spezialhardware.
+Zwei eigenständige Demos im selben Server + Frontend:
 
-Methode: **RSSI-Fingerprinting** mit Tischreihen-Raster.
+1. **Fingerprinting** — aktiv, mit Mitwirkung des Ziels. Handy scannt
+   WLAN-APs, Server lernt eine Indoor-Karte, eine zweite Person wird
+   live lokalisiert. <http://localhost:8000>
+2. **Probe-Sniffer** — passiv, ohne Zutun des Ziels. Ein ESP32 hört
+   Probe-Requests aller Geräte im Raum mit; stärkeres Signal ≈ näher.
+   <http://localhost:8000/sniffer>
 
 ---
 
@@ -27,10 +30,10 @@ Methode: **RSSI-Fingerprinting** mit Tischreihen-Raster.
 
 | Pfad | Was |
 |---|---|
-| [server/](server/) | FastAPI-Backend (Scan-Ingest, Fingerprint-DB, kNN-Inferenz, WebSocket-Broadcast) |
-| [frontend/](frontend/) | Dark-Mode-Dashboard mit Plotly: Live-Heatmaps, Eindeutigkeits-Karte, Inferenz-Wolke |
-| [scanner/](scanner/) | Termux-Skript für Android (sendet WLAN-Scans an Server) + Fake-Scanner für Tests |
-| [docs/](docs/) | Demo-Drehbuch, Setup-Schritte, Troubleshooting |
+| [server/](server/) | FastAPI-Backend (Scan-Ingest, Fingerprint-DB, kNN-Inferenz, Sniffer-State, WebSocket-Broadcast) |
+| [frontend/](frontend/) | Dark-Mode-Dashboard: `/` (Fingerprinting) + `/sniffer` (Probe-Sniffer) |
+| [scanner/](scanner/) | Termux-Skript fürs Handy, ESP32-Sketch + Serial-Bridge, Fake-Skripte für beide Demos |
+| [docs/](docs/) | Runbooks pro Demo, Setup, Troubleshooting |
 
 ---
 
@@ -66,11 +69,33 @@ Vollständiges Demo-Runbook: [docs/RUNBOOK.md](docs/RUNBOOK.md)
 
 ---
 
+## Quickstart · Probe-Sniffer-Demo
+
+```bash
+# 1. Server läuft schon (siehe oben). Browser auf:
+#    http://localhost:8000/sniffer
+
+# 2a. Mit echtem ESP32:
+#     - scanner/esp32_sniffer/esp32_sniffer.ino auf den ESP32 flashen
+#       (Arduino IDE + esp32-Board-Support, Details im Sniffer-Runbook)
+#     - dann auf dem Mac:
+pip install pyserial   # einmalig, im server/.venv
+python3 scanner/esp32_bridge.py
+
+# 2b. Ohne ESP32 (Smoke-Test):
+python3 scanner/fake_probe_sniffer.py --server http://localhost:8000 --devices 12
+```
+
+Vollständiges Sniffer-Runbook: [docs/SNIFFER_RUNBOOK.md](docs/SNIFFER_RUNBOOK.md)
+
+---
+
 ## Hardware
 
 - 1× MacBook (Server + Beamer-Ausgang)
-- 1× Android-Handy mit Termux (Scanner)
-- *Optional:* 2. MacBook als zusätzliche Anzeige / Backup-Sniffer
+- 1× Android-Handy mit Termux (Scanner für Fingerprinting-Demo)
+- 1× ESP32-Devboard (Sniffer für Probe-Sniffer-Demo, ~10 €)
+- *Optional:* 2. MacBook als zusätzliche Anzeige / Backup
 
 ---
 

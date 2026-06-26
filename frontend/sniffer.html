@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WLAN-Sniffer · Live-Demo</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/sniffer.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        WLAN-Probe-Sniffer · Live-Demo
+      </div>
+      <div class="topbar-right">
+        <a class="modeswitch" href="/">→ Fingerprinting-Modus</a>
+        <div class="conn" id="conn">
+          <span class="conn-dot" id="conn-dot"></span>
+          <span id="conn-text">verbinde…</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <aside class="rail">
+        <section class="panel">
+          <h2>Statistik</h2>
+          <ul class="kv">
+            <li><span>Geräte aktuell</span><b id="stat-devs-now">0</b></li>
+            <li><span>Geräte gesamt (Session)</span><b id="stat-devs-ever">0</b></li>
+            <li><span>Frames gesamt</span><b id="stat-frames">0</b></li>
+            <li><span>Frame-Rate</span><b id="stat-fps">0.0 / s</b></li>
+            <li><span>Uptime</span><b id="stat-uptime">0 s</b></li>
+          </ul>
+          <div class="row gap">
+            <button id="btn-reset" class="danger">Alles löschen</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Was hier passiert</h2>
+          <p class="hint">
+            Jedes eingeschaltete WLAN-Gerät sendet im Klartext
+            <kbd>Probe Requests</kbd> in die Luft. Ein einzelner Empfänger
+            („Sniffer") hört mit, sieht <em>wer</em> (MAC) sendet und <em>wie stark</em>
+            das Signal ankommt. Stärker ≈ näher.
+          </p>
+          <p class="hint">
+            <strong>Klicke ein Gerät an</strong>, um es zu pinnen und groß
+            anzuzeigen. <strong>„Hier kalibrieren"</strong> in der Detailansicht
+            speichert den aktuellen Wert als 1-Meter-Baseline und schaltet die
+            Distanz-Schätzung in Metern frei.
+          </p>
+          <p class="hint muted">
+            Hinweise: Moderne Phones randomisieren ihre MAC (iOS 14+/Android 10+) —
+            dieselbe Person erscheint über Zeit als wechselnde MACs. Inaktive
+            Geräte (Screen aus) probe-en seltener.
+          </p>
+        </section>
+      </aside>
+
+      <section class="canvas">
+        <div class="panel" id="detail-panel">
+          <h2>Detailansicht <small id="detail-hint">· klicke eine MAC unten an</small></h2>
+          <div id="detail-empty" class="detail-empty">
+            Kein Gerät ausgewählt. Wähle eines aus der Liste.
+          </div>
+          <div id="detail" class="detail" hidden>
+            <div class="detail-head">
+              <div class="detail-mac" id="detail-mac">—</div>
+              <div class="detail-actions">
+                <button id="btn-calibrate" class="ghost" title="Setzt den aktuellen RSSI als 1-Meter-Baseline">Hier kalibrieren (1 m)</button>
+                <button id="btn-unpin" class="ghost">Lösen</button>
+              </div>
+            </div>
+            <div class="detail-row">
+              <div class="bucket" id="detail-bucket">—</div>
+              <div class="detail-dist">
+                <span id="detail-rssi">— dBm</span>
+                <span class="sep">·</span>
+                <span id="detail-dist">—</span>
+              </div>
+            </div>
+            <div class="bigbar-wrap">
+              <div class="bigbar-track">
+                <div class="bigbar-fill" id="bigbar-fill"></div>
+              </div>
+              <div class="bigbar-labels">
+                <span>−90 dBm (sehr fern)</span>
+                <span>−30 dBm (sehr nah)</span>
+              </div>
+            </div>
+            <div class="spark-wrap">
+              <canvas id="spark" width="600" height="80"></canvas>
+              <div class="spark-label">RSSI-Verlauf (letzte ~60 Frames)</div>
+            </div>
+            <div class="detail-meta">
+              <span>SSIDs:</span> <span id="detail-ssids" class="muted">—</span>
+              <span class="sep">·</span>
+              <span>Frames:</span> <span id="detail-frames">0</span>
+              <span class="sep">·</span>
+              <span>Erstmals gesehen:</span> <span id="detail-firstseen">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Geräte in Reichweite <small>· stärkste zuerst</small></h2>
+          <div id="devlist" class="devlist"></div>
+          <p class="hint" id="devlist-empty">Noch keine Probe Requests empfangen. Sniffer-Quelle läuft?</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottombar">
+      <span>T-05 WLAN Tracking · Jan Müller · DHBW Mannheim</span>
+      <span class="muted">Alle Daten nur im RAM. Reset → vollständig gelöscht.</span>
+    </footer>
+
+    <script src="/static/sniffer.js"></script>
+  </body>
+</html>
